@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, datetime, time
 from decimal import Decimal
 from attendance.models import CodeMaster
 
@@ -12,3 +12,6 @@ class ClockDomain:
     clock: CodeMaster = None
     break_time: Decimal = None
     location: CodeMaster = None
+    recorded_at: datetime = None
+    channel: CodeMaster = None
+    source: CodeMaster = None

@@ -29,7 +29,9 @@ admin.site.register(User)
 
 @admin.register(Clock)
 class ClockAdmin(admin.ModelAdmin):
-    list_filter = ["user", "date_stamp", "clock", "location"]
+    list_display = ["user", "date_stamp", "time_stamp", "clock", "channel", "source", "recorded_at"]
+    list_filter = ["user", "date_stamp", "clock", "location", "channel", "source"]
+    readonly_fields = ["recorded_at"]
 
 
 @admin.register(Workflow)

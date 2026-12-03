@@ -8,5 +8,7 @@ class ClockView(BaseFormView):
     form_class = ClockForm
     success_url = "clock"
 
+    channel = "web"
+
     def form_valid(self, form):
-        ClockEntry.create_clock_entry(self.request.user, form.cleaned_data)
+        ClockEntry.create_clock_entry(self.request.user, form.cleaned_data, self.channel)

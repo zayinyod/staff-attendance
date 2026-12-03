@@ -6,7 +6,7 @@ setUpTestData でコードマスターを作成してから self.client でリ�
 ClockRepository 等のクラス定義時 DB クエリが正しいデータを参照できる。
 """
 import re
-from datetime import date
+from datetime import date, datetime, time, timezone as dt_timezone
 from decimal import Decimal
 from html.parser import HTMLParser
 from unittest.mock import patch
@@ -20,6 +20,9 @@ from features.user.usecases import UserUseCase
 from util.id_generator import IDGenerator
 from util.shortcuts import DEFAULT_SHORTCUTS
 
+# 2024-04-10 09:30:15 [Asia/Tokyo]
+FIXED_NOW = datetime(2024, 4, 10, 0, 30, 15, 500, tzinfo=dt_timezone.utc)
+
 
 class BaseViewTestCase(TestCase):
     """コードマスター・部署・ユーザーをテスト前に準備する基底クラス"""
@@ -32,6 +35,10 @@ class BaseViewTestCase(TestCase):
         cls.clock_out = CodeMaster.objects.get(code_type="clock", code="1")
         cls.location_office = CodeMaster.objects.get(code_type="location", code="0")
         cls.location_telework = CodeMaster.objects.get(code_type="location", code="1")
+        # 経路・記録源はマイグレーション 0021 で投入済みのものを参照する
+        cls.channel_web = CodeMaster.objects.get(code_type="clock_channel", code="0")
+        cls.source_server = CodeMaster.objects.get(code_type="clock_source", code="0")
+        cls.source_declared = CodeMaster.objects.get(code_type="clock_source", code="2")
         cls.user = User.objects.create_user(
             user_id="U00001",
             username="testuser",
@@ -177,6 +184,25 @@ class TestClockView(BaseViewTestCase):
         response = self.client.post(reverse("clock"), data)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "already exists")
+
+    @patch("django.utils.timezone.now", return_value=FIXED_NOW)
+    def test_post_with_date_and_time_records_declared_time(self, _now):
+        """日付・時刻を入力した場合、入力値を記録源 Declared で記録し、記録時刻はサーバーの時刻となること"""
+        self.client.login(username="testuser", password="SecurePass1!")
+        self.client.post(reverse("clock"), {
+            "date_stamp": "2024-04-01",
+            "time_stamp": "09:00",
+            "clock": self.clock_in.pk,
+            "break_time": "1.00",
+            "location": self.location_office.pk,
+        })
+
+        record = Clock.objects.get(user=self.user)
+        self.assertEqual(record.date_stamp, date(2024, 4, 1))
+        self.assertEqual(record.time_stamp, time(9, 0))
+        self.assertEqual(record.recorded_at, FIXED_NOW)
+        self.assertEqual(record.channel, self.channel_web)
+        self.assertEqual(record.source, self.source_declared)
 
     def test_post_invalid_break_time_step_shows_error(self):
         """0.25 刻み以外の休憩時間はバリデーションエラーになること"""
@@ -401,10 +427,12 @@ class TestTimesheetsView(BaseViewTestCase):
         Clock.objects.create(
             user=self.user, date_stamp=date(2024, 4, 1), time_stamp="09:00",
             clock=self.clock_in, break_time=Decimal("1.00"), location=self.location_office,
+            channel=self.channel_web, source=self.source_declared,
         )
         Clock.objects.create(
             user=self.user, date_stamp=date(2024, 4, 1), time_stamp="18:00",
             clock=self.clock_out, break_time=Decimal("1.00"), location=self.location_office,
+            channel=self.channel_web, source=self.source_declared,
         )
 
         response = self.client.get(reverse("timesheets"), {"year": 2024, "month": 4})

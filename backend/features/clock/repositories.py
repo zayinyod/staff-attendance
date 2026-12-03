@@ -13,6 +13,14 @@ class ClockRepository(BaseRepository):
         return CodeMasterRepository.clock_code_master()
 
     @classmethod
+    def channel_codes(cls):
+        return CodeMasterRepository.clock_channel_code_master()
+
+    @classmethod
+    def source_codes(cls):
+        return CodeMasterRepository.clock_source_code_master()
+
+    @classmethod
     def save(cls, clock_entry: ClockDomain):
         clock = cls.model(
             user=clock_entry.user,
@@ -21,6 +29,9 @@ class ClockRepository(BaseRepository):
             clock=clock_entry.clock,
             break_time=clock_entry.break_time,
             location=clock_entry.location,
+            recorded_at=clock_entry.recorded_at,
+            channel=clock_entry.channel,
+            source=clock_entry.source,
         )
         clock.save()
 

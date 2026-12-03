@@ -39,6 +39,26 @@ class Clock(models.Model):
         limit_choices_to={"code_type": "location"},
         related_name="location_codes",
     )
+    # 打刻を記録したサーバーの時刻。0021 以前の打刻は不明のため空とする
+    recorded_at = models.DateTimeField(
+        null=True,
+        editable=False,
+        verbose_name="recorded at",
+    )
+    channel = models.ForeignKey(
+        CodeMaster,
+        on_delete=models.PROTECT,
+        limit_choices_to={"code_type": "clock_channel"},
+        related_name="clock_channel_codes",
+        verbose_name="channel",
+    )
+    source = models.ForeignKey(
+        CodeMaster,
+        on_delete=models.PROTECT,
+        limit_choices_to={"code_type": "clock_source"},
+        related_name="clock_source_codes",
+        verbose_name="source",
+    )
 
     class Meta:
         unique_together = ("user", "date_stamp", "clock")
