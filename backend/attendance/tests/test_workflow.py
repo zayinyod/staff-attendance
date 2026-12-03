@@ -281,6 +281,26 @@ class TestApprovalPost(WorkflowTestCase):
         response = self.client.post(reverse("approval"), {"comment_1": APPROVED})
         self.assertRedirects(response, reverse("approval"))
 
+    def test_post_does_not_change_approved_request(self):
+        """承認済みの申請を却下として POST しても、ステータスと承認者は変わらないこと"""
+        other_approver = User.objects.create_user(
+            user_id="300001", username="approver", password="ApproverPass1!", is_superuser=True,
+        )
+        approved = create_paid_leave(self.user, APPROVED, approver=other_approver)
+
+        self.login_as_admin()
+        response = self.client.post(reverse("approval"), {f"status_{approved.id}": REJECTED})
+        self.assertRedirects(response, reverse("approval"))
+        self.assertEqual(status_and_approver(approved), (workflow_status(APPROVED), other_approver))
+
+    def test_post_does_not_change_rejected_request(self):
+        """却下済みの申請を承認として POST しても、ステータスは変わらないこと"""
+        rejected = create_paid_leave(self.user, REJECTED, approver=self.admin)
+
+        self.login_as_admin()
+        self.client.post(reverse("approval"), {f"status_{rejected.id}": APPROVED})
+        self.assertEqual(status_and_approver(rejected), (workflow_status(REJECTED), self.admin))
+
     def test_post_processes_multiple_requests(self):
         """一度の POST で承認と却下を混在させて処理できること"""
         other = create_paid_leave(self.user)
@@ -375,6 +395,24 @@ class TestWorkflowApproval(WorkflowTestCase):
     def test_approve_unknown_id_returns_false(self):
         """存在しない ID では False を返すこと"""
         self.assertFalse(WorkflowApproval.approve(999999, APPROVED, self.admin))
+
+    def test_approve_non_pending_returns_false(self):
+        """Pending でない申請では False を返し、何も変更しないこと"""
+        for code in [APPROVED, REJECTED]:
+            with self.subTest(code=code):
+                workflow = create_paid_leave(self.user, code, approver=self.admin)
+                self.assertFalse(WorkflowApproval.approve(workflow.id, REJECTED, self.user))
+                self.assertEqual(status_and_approver(workflow), (workflow_status(code), self.admin))
+
+    def test_approve_updates_updated_at(self):
+        """承認すると updated_at が更新されること"""
+        workflow = create_paid_leave(self.user)
+        past = datetime(2024, 1, 1, tzinfo=dt_timezone.utc)
+        Workflow.objects.filter(id=workflow.id).update(updated_at=past)
+
+        self.assertTrue(WorkflowApproval.approve(workflow.id, APPROVED, self.admin))
+        workflow.refresh_from_db()
+        self.assertGreater(workflow.updated_at, past)
 
     def test_pending_returns_only_pending_requests(self):
         """Pending の申請のみを返すこと"""
