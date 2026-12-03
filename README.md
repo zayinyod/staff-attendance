@@ -8,7 +8,7 @@
 |------|------|
 | Environment | Docker / devcontainer（Python 3.12、Debian 13） |
 | Back-end | Python + Django 5.2 LTS |
-| Front-end | Next.js 16 + React 19 + Tailwind CSS 4 |
+| Front-end | Django テンプレート（現行）、Next.js 16 + React 19 + Tailwind CSS 4（移行先） |
 | Database | SQLite |
 
 依存パッケージのバージョンは `.devcontainer/requirements.txt` で固定する。Django は LTS の
@@ -16,14 +16,20 @@
 
 ## フロントエンドの方針
 
-Django テンプレートと Next.js が併存する状態を解消するため、二段階で進める。
+Web 画面は Next.js で作り、静的に書き出して Django から同一オリジンで配信する。
+本番で Node.js のサーバーは動かさない（Node.js はビルド時のみ使用する）。
 
-1. 第一段階：Django テンプレートで機能を完成させる。新規の画面実装は Django テンプレート側に
-   集約する。Next.js、Django REST Framework、django-cors-headers は撤去せず保持する。
-2. 第二段階：機能が出揃った時点で API 化を行い、Next.js を SPA として構築する。
-   Django テンプレートは段階的に廃止する。
+- 新しい機能は API（Django REST Framework）から作り、画面は Next.js で作る。
+  Django テンプレートに新しい画面を追加しない。
+- API は Web・CLI・MCP で共用する。各経路は Usecase の上の入出力の層とし、業務処理は Usecase に置く。
+- 認証は、Web をセッションと CSRF、CLI・MCP を範囲付きのトークンとする。
+- 既存の画面は 1 つずつ Next.js に移し、移した画面のテンプレートと View を削除する。
+- CSS は Tailwind CSS 4 のトークンに移し、Light / Dark の値を明示する。darkmode-js による反転は廃止する。
+  CSS の移行は画面の移行と同時に行う。
+- すべての画面を移した後、Django テンプレート、darkmode-js、django-cors-headers を撤去する。
 
-現在は第一段階である。Next.js は導入のみで、`create-next-app` のテンプレートから未着手。
+現在は移行前である。画面はすべて Django テンプレートで、Next.js は `create-next-app` の
+テンプレートのまま、API は未実装である。
 
 ## 開発環境
 

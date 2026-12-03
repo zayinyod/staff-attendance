@@ -1,6 +1,10 @@
 # フロントエンド [Django テンプレート]
 
-テンプレートは `attendance/templates/`、静的ファイルは `attendance/static/` に置く。Next.js [`frontend/`] は導入のみで、画面は未実装である。
+テンプレートは `attendance/templates/`、静的ファイルは `attendance/static/` に置く。
+
+画面は Next.js [`frontend/`] へ移行する方針である。方針は [README「フロントエンドの方針」](../README.md#フロントエンドの方針) を参照する。
+本書のテンプレート・CSS・JavaScript は移行元であり、新しい画面は追加しない。
+Next.js は `create-next-app` のテンプレートのままで、画面は未実装である。
 
 ## テンプレートの継承
 
@@ -112,6 +116,9 @@ graph TD
 ## テーマカラー
 
 Dark Mode は darkmode-js が `mix-blend-mode: difference` で画面全体を反転して表示する。
+
+反転方式は Next.js への移行に伴い廃止し、移行先では Light / Dark の値を明示する。
+移行が済むまでは、テンプレートの画面に本節の規則を適用する。
 
 | 項目 | 内容 |
 |---|---|
