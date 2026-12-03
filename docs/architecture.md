@@ -137,7 +137,7 @@ staff_attendance/                   # リポジトリのルート
 | `code_master_repository.py` | 打刻種別・ワークフローのステータスを `CodeMaster` から辞書で返す |
 | `id_generator.py` | 数字 6 桁のランダムな ID を生成する |
 | `now.py` | 現在の日付・時刻の取得と文字列化 [`%Y-%m-%d` / `%H:%M`] |
-| `round_calc.py` | 時刻の分単位への切り捨て、15 分単位の切り上げ・切り捨て |
+| `round_calc.py` | 時刻の分単位への切り捨て・切り上げ |
 | `shortcuts.py` | ショートカットキーの割り当てとコンテキストプロセッサ。[frontend.md](frontend.md#ショートカットキー) を参照 |
 | `static_handlers.py`、`storages.py`、`test_runner.py` | 静的ファイルの配信。[development.md](development.md#静的ファイルの配信) を参照 |
 
