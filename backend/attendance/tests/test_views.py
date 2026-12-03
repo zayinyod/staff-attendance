@@ -185,6 +185,35 @@ class TestClockView(BaseViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "already exists")
 
+    def test_get_shows_empty_date_and_time(self):
+        """日付・時刻の欄は空欄で表示され、空欄の場合の扱いが説明されること"""
+        self.client.login(username="testuser", password="SecurePass1!")
+        response = self.client.get(reverse("clock"))
+        form = response.context["form"]
+        self.assertIsNone(form["date_stamp"].value())
+        self.assertIsNone(form["time_stamp"].value())
+        self.assertContains(response, "to record the server time")
+
+    @patch("django.utils.timezone.now", return_value=FIXED_NOW)
+    def test_post_without_date_and_time_records_server_time(self, _now):
+        """日付・時刻が空欄の場合、サーバーの時刻・経路 Web・記録源 Server で記録されること"""
+        self.client.login(username="testuser", password="SecurePass1!")
+        response = self.client.post(reverse("clock"), {
+            "date_stamp": "",
+            "time_stamp": "",
+            "clock": self.clock_in.pk,
+            "break_time": "1.00",
+            "location": self.location_office.pk,
+        })
+        self.assertRedirects(response, reverse("clock"))
+
+        record = Clock.objects.get(user=self.user)
+        self.assertEqual(record.date_stamp, date(2024, 4, 10))
+        self.assertEqual(record.time_stamp, time(9, 30, 15))
+        self.assertEqual(record.recorded_at, FIXED_NOW)
+        self.assertEqual(record.channel, self.channel_web)
+        self.assertEqual(record.source, self.source_server)
+
     @patch("django.utils.timezone.now", return_value=FIXED_NOW)
     def test_post_with_date_and_time_records_declared_time(self, _now):
         """日付・時刻を入力した場合、入力値を記録源 Declared で記録し、記録時刻はサーバーの時刻となること"""
@@ -203,6 +232,22 @@ class TestClockView(BaseViewTestCase):
         self.assertEqual(record.recorded_at, FIXED_NOW)
         self.assertEqual(record.channel, self.channel_web)
         self.assertEqual(record.source, self.source_declared)
+
+    def test_post_with_only_date_or_time_shows_error(self):
+        """日付・時刻の片方のみの入力はエラーとなり、記録されないこと"""
+        self.client.login(username="testuser", password="SecurePass1!")
+        for date_stamp, time_stamp in [("2024-04-01", ""), ("", "09:00")]:
+            with self.subTest(date_stamp=date_stamp, time_stamp=time_stamp):
+                response = self.client.post(reverse("clock"), {
+                    "date_stamp": date_stamp,
+                    "time_stamp": time_stamp,
+                    "clock": self.clock_in.pk,
+                    "break_time": "1.00",
+                    "location": self.location_office.pk,
+                })
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Enter both")
+        self.assertFalse(Clock.objects.filter(user=self.user).exists())
 
     def test_post_invalid_break_time_step_shows_error(self):
         """0.25 刻み以外の休憩時間はバリデーションエラーになること"""
@@ -317,6 +362,25 @@ class TestClockOutValidation(BaseViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "without a clock-in record")
         self.assertFalse(Clock.objects.filter(date_stamp="2024-05-01").exists())
+
+    @patch("django.utils.timezone.now", return_value=FIXED_NOW)
+    def test_post_clock_out_without_date_checks_today(self, _now):
+        """日付が空欄の OUT 打刻は、当日の IN 打刻の有無で判定されること"""
+        out_payload = self.clock_payload(self.clock_out, "", "")
+
+        response = self.client.post(reverse("clock"), out_payload)
+        self.assertContains(response, "without a clock-in record")
+
+        Clock.objects.create(
+            user=self.user, date_stamp=date(2024, 4, 10), time_stamp="09:00",
+            clock=self.clock_in, location=self.location_office,
+            channel=self.channel_web, source=self.source_server,
+        )
+        response = self.client.post(reverse("clock"), out_payload)
+        self.assertRedirects(response, reverse("clock"))
+        self.assertTrue(
+            Clock.objects.filter(date_stamp=date(2024, 4, 10), clock=self.clock_out).exists()
+        )
 
     def test_post_clock_out_after_clock_in_succeeds(self):
         """同一日に IN 打刻があれば OUT 打刻できること"""
