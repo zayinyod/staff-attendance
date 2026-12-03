@@ -134,6 +134,25 @@ class TestPaidLeaveRequestView(WorkflowTestCase):
         self.assertTrue(response.context["form"].errors["end_date"])
         self.assertFalse(find_paid_leaves(self.user).exists())
 
+    def test_post_start_date_after_end_date_shows_error(self):
+        """開始日が終了日より後の場合はエラーとなり、申請は作成されないこと"""
+        self.login_as_user()
+        response = self.client.post(
+            reverse(self.url_name), self.valid_payload(start_date="2024-07-05", end_date="2024-07-03")
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["end_date"])
+        self.assertFalse(find_paid_leaves(self.user).exists())
+
+    def test_post_same_start_and_end_date_creates_request(self):
+        """開始日と終了日が同じ日の申請は作成されること"""
+        self.login_as_user()
+        response = self.client.post(
+            reverse(self.url_name), self.valid_payload(start_date="2024-07-03", end_date="2024-07-03")
+        )
+        self.assertRedirects(response, reverse(self.url_name))
+        self.assertEqual(find_paid_leaves(self.user).count(), 1)
+
     def test_post_by_superuser_creates_request(self):
         """スーパーユーザーも申請できること"""
         self.login_as_admin()
