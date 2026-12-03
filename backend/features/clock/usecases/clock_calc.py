@@ -12,15 +12,6 @@ class ClockCalculate:
     WORK_HOURS_PER_DAY = 7.75
 
     @classmethod
-    def round_hour(cls, dt, calc="up"):
-        if calc == "up":
-            return cls.round_calc.round_up_hours(dt)
-        elif calc == "down":
-            return cls.round_calc.round_down_hours(dt)
-        else:
-            raise ValueError("Invalid argument: must be 'up' or 'down'.")
-
-    @classmethod
     def get_base_datetime(cls, user, date):
         clocks = cls.clock_repository.get_clock(user, date)
         in_clock = clocks.get("in_clock")
@@ -37,9 +28,10 @@ class ClockCalculate:
 
         break_time = timedelta(hours=float(out_clock.break_time))
 
+        # 分未満は労働時間が長くなる方向にのみ処理する [IN は切り捨て、OUT は切り上げ]
         return {
             "in_datetime": cls.round_calc.truncate_to_minutes(in_datetime),
-            "out_datetime": cls.round_calc.truncate_to_minutes(out_datetime),
+            "out_datetime": cls.round_calc.ceil_to_minutes(out_datetime),
             "break_time": break_time,
         }
 
@@ -52,9 +44,8 @@ class ClockCalculate:
         if not in_datetime or not out_datetime:
             return 0.0
 
-        rounded_in = cls.round_hour(in_datetime, calc="up")
-        rounded_out = cls.round_hour(out_datetime, calc="down")
-        work_duration = (rounded_out - rounded_in) - break_time
+        # 日ごとの丸めは行わない [一定時間未満の切り捨ては労働基準法違反となる]
+        work_duration = (out_datetime - in_datetime) - break_time
 
         return work_duration.total_seconds() / 3600
 
@@ -63,13 +54,13 @@ class ClockCalculate:
         night_start = start_time.replace(hour=22, minute=0, second=0, microsecond=0)
         night_end = night_start + timedelta(hours=7)
 
-        rounded_start = cls.round_hour(max(start_time, night_start), calc="up")
-        rounded_end = cls.round_hour(min(end_time, night_end), calc="down")
+        overlap_start = max(start_time, night_start)
+        overlap_end = min(end_time, night_end)
 
-        if rounded_end <= rounded_start:
+        if overlap_end <= overlap_start:
             return 0.0
 
-        night_work_duration = rounded_end - rounded_start
+        night_work_duration = overlap_end - overlap_start
         return night_work_duration.total_seconds() / 3600
 
     @classmethod

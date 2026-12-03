@@ -46,6 +46,28 @@ class TestRoundCalculate(SimpleTestCase):
         dt = self._dt(9, 0, 0)
         self.assertEqual(self.calc.truncate_to_minutes(dt), dt)
 
+    # --- ceil_to_minutes ---
+
+    def test_ceil_rounds_up_seconds(self):
+        """17:57:01 → 17:58"""
+        result = self.calc.ceil_to_minutes(self._dt(17, 57, 1))
+        self.assertEqual(result, self._dt(17, 58, 0))
+
+    def test_ceil_preserves_exact_minute(self):
+        dt = self._dt(18, 0, 0)
+        self.assertEqual(self.calc.ceil_to_minutes(dt), dt)
+
+    def test_ceil_rounds_up_microseconds(self):
+        """秒が 0 でもマイクロ秒があれば切り上げること"""
+        dt = self._dt(18, 0, 0).replace(microsecond=1)
+        self.assertEqual(self.calc.ceil_to_minutes(dt), self._dt(18, 1, 0))
+
+    def test_ceil_crosses_midnight(self):
+        """23:59:30 → 翌日 0:00"""
+        result = self.calc.ceil_to_minutes(self._dt(23, 59, 30))
+        self.assertEqual(result, datetime(2024, 4, 2, 0, 0))
+
+
     # --- round_up_hours (15 分単位切り上げ) ---
 
     def test_round_up_on_boundary(self):

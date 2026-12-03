@@ -69,6 +69,17 @@ class TestClockCalculate(TestCase):
         self.assertEqual(result["out_datetime"].hour, 18)
         self.assertEqual(result["out_datetime"].minute, 0)
 
+    def test_base_datetime_rounds_seconds_in_favor_of_worker(self):
+        """分未満は IN を切り捨て、OUT を切り上げること"""
+        self._set_clocks(in_time="09:00", out_time="18:00")
+        clocks = self.mock_repo.get_clock.return_value
+        clocks["in_clock"].time_stamp = clocks["in_clock"].time_stamp.replace(minute=7, second=30)
+        clocks["out_clock"].time_stamp = clocks["out_clock"].time_stamp.replace(minute=2, second=1)
+
+        result = ClockCalculate.get_base_datetime(None, date(2024, 4, 1))
+        self.assertEqual(result["in_datetime"], datetime(2024, 4, 1, 9, 7))
+        self.assertEqual(result["out_datetime"], datetime(2024, 4, 1, 18, 3))
+
     def test_base_datetime_midnight_crossing(self):
         """退勤が翌日にまたぐ場合、out_datetime が in_datetime より後になること"""
         self._set_clocks(in_time="22:00", out_time="02:00")
@@ -91,14 +102,23 @@ class TestClockCalculate(TestCase):
         }
         self.assertAlmostEqual(ClockCalculate.calculate_work_time(base), 8.0, places=2)
 
-    def test_work_time_with_rounding(self):
-        """09:07-17:57、休憩 1h → round_up(09:07)=09:15、round_down(17:57)=17:45 → 7.5h"""
+    def test_work_time_is_not_rounded(self):
+        """09:07-17:58、休憩 1h → 15 分単位に丸めず 7 時間 51 分となること"""
         base = {
             "in_datetime": datetime(2024, 4, 1, 9, 7),
-            "out_datetime": datetime(2024, 4, 1, 17, 57),
+            "out_datetime": datetime(2024, 4, 1, 17, 58),
             "break_time": timedelta(hours=1),
         }
-        self.assertAlmostEqual(ClockCalculate.calculate_work_time(base), 7.5, places=2)
+        self.assertAlmostEqual(ClockCalculate.calculate_work_time(base), 7 + 51 / 60, places=6)
+
+    def test_work_time_counts_single_minute(self):
+        """所定の終業から 1 分の差も労働時間に含まれること"""
+        base = {
+            "in_datetime": datetime(2024, 4, 1, 9, 0),
+            "out_datetime": datetime(2024, 4, 1, 17, 46),
+            "break_time": timedelta(hours=1),
+        }
+        self.assertAlmostEqual(ClockCalculate.calculate_work_time(base), 7.75 + 1 / 60, places=6)
 
     def test_work_time_exact_scheduled_hours(self):
         """09:00-17:45、休憩 1h → 所定 7.75h"""
@@ -131,6 +151,14 @@ class TestClockCalculate(TestCase):
         end = datetime(2024, 4, 2, 5, 0)
         self.assertAlmostEqual(
             ClockCalculate.calculate_night_work(start, end), 7.0, places=2
+        )
+
+    def test_night_work_is_not_rounded(self):
+        """22:00-22:07 の深夜労働は 15 分単位に丸めず 7 分となること"""
+        start = datetime(2024, 4, 1, 9, 0)
+        end = datetime(2024, 4, 1, 22, 7)
+        self.assertAlmostEqual(
+            ClockCalculate.calculate_night_work(start, end), 7 / 60, places=6
         )
 
     def test_night_work_capped_at_night_end(self):
