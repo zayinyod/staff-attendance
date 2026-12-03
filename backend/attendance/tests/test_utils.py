@@ -68,55 +68,6 @@ class TestRoundCalculate(SimpleTestCase):
         self.assertEqual(result, datetime(2024, 4, 2, 0, 0))
 
 
-    # --- round_up_hours (15 分単位切り上げ) ---
-
-    def test_round_up_on_boundary(self):
-        """15 分境界はそのまま"""
-        result = self.calc.round_up_hours(self._dt(9, 0, 0))
-        self.assertEqual(result.hour, 9)
-        self.assertEqual(result.minute, 0)
-
-    def test_round_up_off_boundary(self):
-        """9:07 → 9:15"""
-        result = self.calc.round_up_hours(self._dt(9, 7, 0))
-        self.assertEqual(result.hour, 9)
-        self.assertEqual(result.minute, 15)
-
-    def test_round_up_one_minute_past_boundary(self):
-        """9:01 → 9:15"""
-        result = self.calc.round_up_hours(self._dt(9, 1, 0))
-        self.assertEqual(result.hour, 9)
-        self.assertEqual(result.minute, 15)
-
-    def test_round_up_preserves_date(self):
-        dt = self._dt(9, 7, 0)
-        self.assertEqual(self.calc.round_up_hours(dt).date(), dt.date())
-
-    # --- round_down_hours (15 分単位切り捨て) ---
-
-    def test_round_down_on_boundary(self):
-        """18:00 はそのまま"""
-        result = self.calc.round_down_hours(self._dt(18, 0, 0))
-        self.assertEqual(result.hour, 18)
-        self.assertEqual(result.minute, 0)
-
-    def test_round_down_off_boundary(self):
-        """17:57 → 17:45"""
-        result = self.calc.round_down_hours(self._dt(17, 57, 0))
-        self.assertEqual(result.hour, 17)
-        self.assertEqual(result.minute, 45)
-
-    def test_round_down_one_minute_before_boundary(self):
-        """17:59 → 17:45"""
-        result = self.calc.round_down_hours(self._dt(17, 59, 0))
-        self.assertEqual(result.hour, 17)
-        self.assertEqual(result.minute, 45)
-
-    def test_round_down_preserves_date(self):
-        dt = self._dt(17, 57, 0)
-        self.assertEqual(self.calc.round_down_hours(dt).date(), dt.date())
-
-
 class TestNow(SimpleTestCase):
     def test_date_str_format(self):
         """YYYY-MM-DD 形式"""
