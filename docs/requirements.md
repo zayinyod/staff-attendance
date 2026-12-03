@@ -119,3 +119,8 @@ graph LR
    - 申請者（Foreign Key）
    - 承認者（Foreign Key）
    - ステータス
+
+5. code master table
+   - 区分
+   - コード
+   - 説明
