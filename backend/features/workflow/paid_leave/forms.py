@@ -23,6 +23,17 @@ class PaidLeaveRequestForm(forms.ModelForm):
 
         self.initialize_fields()
 
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get("start_date")
+        end_date = cleaned_data.get("end_date")
+
+        # 同じ日 [1 日のみの申請] は許可する
+        if start_date and end_date and start_date > end_date:
+            self.add_error("end_date", "`End date` must be on or after `Start date`.")
+
+        return cleaned_data
+
     def initialize_fields(self):
         for field in self.fields.values():
             field.widget.attrs.update({

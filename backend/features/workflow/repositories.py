@@ -1,3 +1,4 @@
+from django.utils import timezone
 from util.base_repository import BaseRepository
 from util.code_master_repository import CodeMasterRepository
 from attendance.models import Workflow
@@ -33,14 +34,18 @@ class WorkflowRepository(BaseRepository):
 
     @classmethod
     def update_status(cls, id, status, approver) -> bool:
-        workflow = cls.filter(id=id).first()
-        if workflow is None:
-            return False
-
-        workflow.status = cls.workflow_codes().get(status)
-        workflow.approver = approver
-        workflow.save()
-        return True
+        """
+        Pending の申請のみ更新する。判定と更新を 1 つの UPDATE で行い、
+        同時に操作された場合は先の操作のみを反映する。
+        """
+        workflow_codes = cls.workflow_codes()
+        updated_count = cls.filter(id=id, status=workflow_codes.get("pending")).update(
+            status=workflow_codes.get(status),
+            approver=approver,
+            # update() は auto_now を適用しないため明示的に設定する
+            updated_at=timezone.now(),
+        )
+        return updated_count == 1
 
     @classmethod
     def get_pending(cls):
