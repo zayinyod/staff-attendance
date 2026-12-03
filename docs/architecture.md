@@ -134,7 +134,7 @@ staff_attendance/                   # リポジトリのルート
 | `base_superuser_view.py` | `BaseSuperUserView`。HTTP メソッドを問わず、スーパーユーザーでない認証済みユーザーには `403.html` を status 403 で返す |
 | `mixins.py` | `CustomLoginRequiredMixin`。未認証のユーザーをログイン画面へリダイレクトする |
 | `base_repository.py` | `BaseRepository`。`get` / `get_all` / `filter` / `create` を提供する |
-| `code_master_repository.py` | 打刻種別・ワークフローのステータスを `CodeMaster` から辞書で返す |
+| `code_master_repository.py` | 打刻種別・打刻の経路と記録源・ワークフローのステータスと種別を `CodeMaster` から辞書で返す |
 | `id_generator.py` | 数字 6 桁のランダムな ID を生成する |
 | `now.py` | 現在の日付・時刻の取得と文字列化 [`%Y-%m-%d` / `%H:%M`] |
 | `round_calc.py` | 時刻の分単位への切り捨て、15 分単位の切り上げ・切り捨て |

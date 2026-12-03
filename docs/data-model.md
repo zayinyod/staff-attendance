@@ -40,10 +40,12 @@ erDiagram
 |---|---|---|---|
 | `clock` | `0` / `1` | In / Out | 打刻種別 |
 | `location` | `0` / `1` | Office / Telework | 勤務場所 |
+| `clock_channel` | `0` / `1` / `2` / `3` | Web / CLI / API / Agent | 打刻の経路。現在は Web のみ使用する |
+| `clock_source` | `0` / `1` / `2` | Server / PC Log / Declared | 打刻の記録源。現在は Server と Declared のみ使用する |
 | `workflow_status` | `0` / `1` / `2` | Pending / Approved / Rejected | ワークフローのステータス |
 | `workflow_type` | `0` / `1` / `2` / `3` | Paid Leave / Clock Correct / Fare / Pay Period | ワークフローの種別 |
 
-- 各機能が前提とする必須マスタのため、マイグレーションで投入する [`0016_seed_code_master`。`workflow_type` は `0018_workflow`]。既存データがある場合は追加しない [`get_or_create`]
+- 各機能が前提とする必須マスタのため、マイグレーションで投入する [`0016_seed_code_master`。`workflow_type` は `0018_workflow`、`clock_channel`・`clock_source` は `0021_clock_recording_source`]。既存データがある場合は追加しない [`get_or_create`]
 - 逆マイグレーションでは削除しない。打刻・申請データが `PROTECT` で参照しているためである。
 
 ## Clock [`clock_model.py`]
@@ -51,13 +53,17 @@ erDiagram
 | フィールド | 型 | 内容 |
 |---|---|---|
 | `user` | `ForeignKey(User)` | ユーザーの削除時は打刻も削除する |
-| `date_stamp` | `DateField` | 日付。既定値は当日 |
-| `time_stamp` | `TimeField` | 時刻。既定値は現在時刻 |
+| `date_stamp` | `DateField` | 集計に使う打刻の日付。記録源が Server の場合は `recorded_at` の日付、Declared の場合は申告の日付 |
+| `time_stamp` | `TimeField` | 集計に使う打刻の時刻。記録源が Server の場合は `recorded_at` の時刻 [秒まで]、Declared の場合は申告の時刻 |
 | `clock` | `ForeignKey(CodeMaster)` | 打刻種別 [`code_type="clock"`]。`PROTECT` |
 | `break_time` | `DecimalField(4, 2)` | 休憩時間 [時間]。既定値 1.00 |
 | `location` | `ForeignKey(CodeMaster)` | 勤務場所 [`code_type="location"`]。`PROTECT` |
+| `recorded_at` | `DateTimeField` | 打刻を記録したサーバーの時刻。編集不可。`0021` より前の打刻は空 |
+| `channel` | `ForeignKey(CodeMaster)` | 経路 [`code_type="clock_channel"`]。`PROTECT` |
+| `source` | `ForeignKey(CodeMaster)` | 記録源 [`code_type="clock_source"`]。`PROTECT` |
 
 - `user`・`date_stamp`・`clock` の組で一意とする [1 日に IN / OUT を 1 件ずつ]
+- `recorded_at` は Repository で設定する。`auto_now_add` を使わないのは、`0021` の適用時に既存の打刻へ適用時刻が入るのを避けるためである。
 
 ## ワークフロー [`workflow_model.py`]
 
@@ -102,5 +108,8 @@ erDiagram
 | `0018` | `workflow_type` のコードを投入し、`Workflow` を作成。詳細テーブルに `workflow` を追加 [一時的に NULL を許可] |
 | `0019` | `PaidLeave` の共通項目を `Workflow` に移す。`Workflow.id` は `PaidLeave.id` と同じ値とし、作成・更新日時を引き継ぐ |
 | `0020` | 詳細テーブルの `workflow` を必須とし、共通項目を削除 |
+| `0021` | `clock_channel`・`clock_source` のコードを投入し、`Clock` に `recorded_at`・`channel`・`source` を追加 [`channel`・`source` は一時的に NULL を許可] |
+| `0022` | 既存の打刻の経路を Web、記録源を Declared とする。`recorded_at` は空のまま |
+| `0023` | `Clock` の `channel`・`source` を必須とする |
 
 `0020` は、データがある状態では逆方向に適用できない。戻す場合は、適用前に複製した DB [`make db-backup`] から復元する。

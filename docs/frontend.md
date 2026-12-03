@@ -27,7 +27,7 @@ graph TD
 |---|---|
 | `base.html` | 未認証の画面の枠。ヘッダーの時計と Dark Mode を読み込む |
 | `frame.html` | 認証済みの画面の枠。`base.html` の内容に加えて、サイドバー [`sidebar.html`]、ログインユーザー名、ショートカットキーを読み込む。`html` 要素の `data-sidebar` でサイドバーの状態を表す |
-| `form.html` | 入力フォームの共通部分。フィールド・エラー・送信ボタンを描画し、送信時に確認ダイアログを表示する。`form_title` / `btn` / `footer` ブロックを持つ |
+| `form.html` | 入力フォームの共通部分。フィールド・説明 [`help_text` がある場合]・エラー・送信ボタンを描画し、送信時に確認ダイアログを表示する。`form_title` / `btn` / `footer` ブロックを持つ |
 | `sidebar.html` | 開閉ボタン、メニュー [Dashboard / Clock / Timesheets / Workflow / Administration] とログアウト、幕。表示中の画面のメニューに `aria-current="page"` を付与する |
 | `icons/*.html` | メニューのアイコン [SVG]。Lucide [ISC License、`icons/lucide_license.txt`] の図形を使用する |
 
